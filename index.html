@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>ContaRoda - Controle Financeiro do Motorista</title>
+    <!-- jsPDF & AutoTable (carregados sob demanda para evitar bloqueios) -->
+    <style>
+        :root {
+            --bg-primary: #0a0a0f; --bg-secondary: #12121a; --bg-tertiary: #1a1a28;
+            --bg-card: #1e1e2e; --bg-input: #28283a;
+            --accent: #00e676; --accent-red: #ff5252; --accent-orange: #ffab40;
+            --accent-blue: #40c4ff; --accent-purple: #b388ff;
+            --text-primary: #f0f0f5; --text-secondary: #a0a0b5; --text-dim: #6a6a80;
+            --border: #2a2a3e; --shadow: 0 4px 20px rgba(0,0,0,0.5);
+            --radius: 16px; --radius-sm: 10px; --radius-xs: 6px;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+        body { font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background:var(--bg-primary); color:var(--text-primary); min-height:100vh; overflow-x:hidden; }
+        .app-header { background:var(--bg-secondary); border-bottom:1px solid var(--border); padding:14px 20px; position:sticky; top:0; z-index:100; display:flex; align-items:center; justify-content:space-between; }
+        .app-logo { font-size:1.3rem; font-weight:800; color:var(--accent); display:flex; align-items:center; gap:8px; }
+        .app-logo span { font-size:1.5rem; }
+        .nav-tabs { display:flex; background:var(--bg-secondary); border-bottom:1px solid var(--border); overflow-x:auto; scrollbar-width:none; position:sticky; top:50px; z-index:99; }
+        .nav-tabs::-webkit-scrollbar { display:none; }
+        .nav-tab { flex:1; min-width:80px; padding:14px 8px; text-align:center; font-size:0.8rem; font-weight:600; color:var(--text-dim); border-bottom:3px solid transparent; cursor:pointer; transition:all 0.3s; white-space:nowrap; background:none; border-top:none; border-left:none; border-right:none; }
+        .nav-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+        .nav-tab .tab-icon { display:block; font-size:1.3rem; margin-bottom:4px; }
+        .main-container { max-width:500px; margin:0 auto; padding:16px; }
+        .tab-content { display:none; animation:fadeIn 0.3s ease; }
+        .tab-content.active { display:block; }
+        @keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+        .card { background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius); padding:20px; margin-bottom:16px; box-shadow:var(--shadow); }
+        .card-title { font-size:0.85rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:1px; margin-bottom:12px; font-weight:600; }
+        .timer-display { font-family:'SF Mono','Fira Code',monospace; font-size:3rem; text-align:center; padding:24px 0; color:var(--accent); text-shadow:0 0 30px rgba(0,230,118,0.3); font-weight:300; }
+        .form-group { margin-bottom:16px; }
+        .form-label { display:block; font-size:0.85rem; color:var(--text-secondary); margin-bottom:6px; font-weight:500; }
+        .form-input { width:100%; padding:14px 16px; background:var(--bg-input); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text-primary); font-size:1rem; outline:none; transition:border-color 0.3s; }
+        .form-input:focus { border-color:var(--accent); }
+        .form-input::placeholder { color:var(--text-dim); }
+        input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+        input[type="number"] { -moz-appearance:textfield; }
+        .btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:16px; border:none; border-radius:var(--radius-sm); font-size:1rem; font-weight:700; cursor:pointer; transition:all 0.2s; text-transform:uppercase; letter-spacing:1px; }
+        .btn:active { transform:scale(0.98); }
+        .btn-primary { background:var(--accent); color:#000; box-shadow:0 4px 15px rgba(0,230,118,0.4); }
+        .btn-danger { background:var(--accent-red); color:#fff; box-shadow:0 4px 15px rgba(255,82,82,0.4); }
+        .btn-secondary { background:var(--bg-input); color:var(--text-primary); border:1px solid var(--border); }
+        .btn-small { padding:10px 16px; font-size:0.85rem; letter-spacing:0; text-transform:none; }
+        .btn-outline { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+        .btn-whatsapp { background:#25D366; color:#fff; box-shadow:0 4px 15px rgba(37,211,102,0.4); }
+        .goal-bar-container { background:var(--bg-input); border-radius:20px; height:12px; overflow:hidden; margin:12px 0; }
+        .goal-bar-fill { height:100%; background:linear-gradient(90deg,var(--accent),#00c853); border-radius:20px; transition:width 0.5s ease; }
+        .goal-bar-fill.over-goal { background:linear-gradient(90deg,var(--accent-purple),#7c4dff); }
+        .goal-info { display:flex; justify-content:space-between; font-size:0.9rem; color:var(--text-secondary); }
+        .goal-info .amount { color:var(--accent); font-weight:700; }
+        .stats-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px; }
+        .stat-card { background:var(--bg-input); border-radius:var(--radius-sm); padding:14px; text-align:center; }
+        .stat-label { font-size:0.75rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:4px; }
+        .stat-value { font-size:1.3rem; font-weight:700; color:var(--text-primary); }
+        .stat-value.positive { color:var(--accent); } .stat-value.negative { color:var(--accent-red); } .stat-value.neutral { color:var(--accent-orange); }
+        .expense-item { display:flex; align-items:center; justify-content:space-between; padding:12px; background:var(--bg-input); border-radius:var(--radius-sm); margin-bottom:8px; }
+        .expense-info { display:flex; align-items:center; gap:12px; }
+        .expense-icon { width:38px; height:38px; background:var(--bg-tertiary); border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:1.1rem; }
+        .expense-details .expense-category { font-size:0.9rem; font-weight:600; color:var(--text-primary); }
+        .expense-details .expense-date { font-size:0.75rem; color:var(--text-dim); }
+        .expense-amount { color:var(--accent-red); font-weight:700; font-size:1rem; }
+        .delete-btn { background:none; border:none; color:var(--text-dim); cursor:pointer; padding:4px 8px; font-size:1rem; margin-left:8px; }
+        .delete-btn:hover { color:var(--accent-red); }
+        .history-item { display:flex; align-items:center; justify-content:space-between; padding:14px; background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius-sm); margin-bottom:8px; cursor:pointer; }
+        .history-item:hover { background:var(--bg-tertiary); }
+        .history-date { font-weight:600; font-size:0.95rem; }
+        .history-details { font-size:0.8rem; color:var(--text-dim); margin-top:2px; }
+        .history-profit { font-weight:700; font-size:1rem; }
+        .history-profit.positive { color:var(--accent); } .history-profit.negative { color:var(--accent-red); }
+        .sim-inputs { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+        .sim-result { background:var(--bg-input); border:2px solid var(--accent); border-radius:var(--radius-sm); padding:20px; text-align:center; margin-top:16px; }
+        .sim-result-label { font-size:0.85rem; color:var(--text-secondary); margin-bottom:4px; }
+        .sim-result-value { font-size:2rem; font-weight:800; color:var(--accent); }
+        .sim-breakdown { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+        .sim-breakdown-item { font-size:0.8rem; color:var(--text-dim); }
+        .sim-breakdown-item span { display:block; font-weight:600; color:var(--text-secondary); font-size:0.9rem; }
+        .modal-overlay { display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.8); z-index:200; align-items:flex-end; justify-content:center; }
+        .modal-overlay.active { display:flex; }
+        .modal-content { background:var(--bg-secondary); border:1px solid var(--border); border-radius:var(--radius) var(--radius) 0 0; padding:24px 20px; width:100%; max-width:500px; max-height:90vh; overflow-y:auto; animation:slideUp 0.3s ease; }
+        @keyframes slideUp { from { transform:translateY(100%); } to { transform:translateY(0); } }
+        .modal-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; }
+        .modal-title { font-size:1.1rem; font-weight:700; }
+        .modal-close { background:none; border:none; color:var(--text-secondary); font-size:1.5rem; cursor:pointer; }
+        .category-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:16px; }
+        .cat-btn { padding:12px 8px; background:var(--bg-input); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text-secondary); font-size:0.8rem; cursor:pointer; text-align:center; }
+        .cat-btn:hover, .cat-btn.selected { border-color:var(--accent); color:var(--accent); background:rgba(0,230,118,0.1); }
+        .cat-btn .cat-icon { font-size:1.3rem; display:block; margin-bottom:4px; }
+        .toast { position:fixed; bottom:30px; left:50%; transform:translateX(-50%) translateY(100px); background:var(--bg-tertiary); border:1px solid var(--border); color:var(--text-primary); padding:14px 24px; border-radius:30px; font-size:0.9rem; font-weight:600; box-shadow:var(--shadow); transition:transform 0.3s ease; z-index:300; text-align:center; }
+        .toast.show { transform:translateX(-50%) translateY(0); }
+        .empty-state { text-align:center; padding:40px 20px; color:var(--text-dim); }
+        .empty-state .empty-icon { font-size:3rem; margin-bottom:12px; }
+        .period-selector { display:flex; gap:4px; background:var(--bg-input); border-radius:var(--radius-xs); padding:4px; margin-bottom:16px; }
+        .period-btn { flex:1; padding:8px; text-align:center; border:none; background:transparent; color:var(--text-dim); font-size:0.8rem; font-weight:600; border-radius:4px; cursor:pointer; }
+        .period-btn.active { background:var(--accent); color:#000; }
+        .export-row { display:flex; gap:8px; } .export-row .btn { flex:1; padding:12px; }
+        .hidden { display:none!important; }
+        .chart-bar-container { margin-bottom:12px; }
+        .chart-bar-header { display:flex; justify-content:space-between; font-size:0.8rem; margin-bottom:4px; }
+        .chart-bar-label { color:var(--text-secondary); } .chart-bar-value { color:var(--text-primary); font-weight:600; }
+        .chart-bar { height:8px; background:var(--bg-input); border-radius:4px; overflow:hidden; }
+        .chart-bar-fill { height:100%; border-radius:4px; transition:width 0.6s ease; }
+        .chart-bar-fill.positive { background:var(--accent); } .chart-bar-fill.negative { background:var(--accent-red); }
+        .sim-config-card { background:var(--bg-input); border-radius:var(--radius-sm); padding:16px; margin-bottom:16px; }
+        .input-group { position:relative; } .input-prefix { position:absolute; left:16px; top:50%; transform:translateY(-50%); color:var(--text-dim); font-weight:600; font-size:0.95rem; } .input-group .form-input { padding-left:32px; }
+        .status-dot { width:8px; height:8px; border-radius:50%; background:var(--accent); display:inline-block; margin-right:6px; }
+        .status-dot.active { animation:pulse 1.5s infinite; box-shadow:0 0 10px var(--accent); }
+        @keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.6} }
+        .detail-section { margin-bottom:16px; } .detail-section-title { font-size:0.75rem; color:var(--text-dim); text-transform:uppercase; margin-bottom:8px; }
+        .detail-row { display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--border); font-size:0.9rem; } .detail-row:last-child{border:none;} .detail-row .label{color:var(--text-secondary);} .detail-row .value{font-weight:600;}
+        .total-highlight { background:var(--bg-input); border-radius:var(--radius-sm); padding:14px; display:flex; justify-content:space-between; margin-top:8px; }
+        .total-highlight .label{color:var(--text-secondary);font-weight:500;} .total-highlight .value{font-weight:800;font-size:1.1rem;}
+        .total-highlight .value.positive{color:var(--accent);} .total-highlight .value.negative{color:var(--accent-red);}
+    </style>
+</head>
+<body>
+    <header class="app-header">
+        <div class="app-logo"><span>🚗</span> ContaRoda</div>
+        <div style="display:flex;gap:8px;align-items:center;">
+            <span id="journeyStatusBadge"></span>
+            <button onclick="exportBackup()" style="background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:1.3rem;" title="Backup JSON">📤</button>
+        </div>
+    </header>
+    <nav class="nav-tabs">
+        <button class="nav-tab active" onclick="switchTab('journey')"><span class="tab-icon">⏱️</span>Jornada</button>
+        <button class="nav-tab" onclick="switchTab('end')"><span class="tab-icon">📝</span>Encerrar</button>
+        <button class="nav-tab" onclick="switchTab('reports')"><span class="tab-icon">📊</span>Relatorios</button>
+        <button class="nav-tab" onclick="switchTab('history')"><span class="tab-icon">📅</span>Historico</button>
+        <button class="nav-tab" onclick="switchTab('simulator')"><span class="tab-icon">🧮</span>Simulador</button>
+    </nav>
+    <main class="main-container">
+        <div id="tab-journey" class="tab-content active">
+            <div id="journeyNotStarted">
+                <div class="card" style="text-align:center;">
+                    <div class="card-title" style="font-size:1rem;margin-bottom:20px;">🎯 Meta do Dia</div>
+                    <div class="form-group"><div class="input-group"><span class="input-prefix">R$</span><input type="number" id="dailyGoal" class="form-input" placeholder="150.00" inputmode="decimal" step="0.01"></div></div>
+                    <button class="btn btn-primary" onclick="startJourney()">▶️ Iniciar Jornada</button>
+                </div>
+                <div class="card"><div class="card-title">📈 Resumo da Semana</div><div id="weeklySummary"></div></div>
+                <div class="card"><div class="card-title">📈 Resumo do Mes</div><div id="monthlySummary"></div></div>
+            </div>
+            <div id="journeyActive" class="hidden">
+                <div class="card" style="text-align:center;">
+                    <div style="display:flex;align-items:center;justify-content:center;margin-bottom:8px;"><span class="status-dot active"></span><span style="font-size:0.8rem;color:var(--accent);text-transform:uppercase;letter-spacing:1px;">Em Jornada</span></div>
+                    <div class="timer-display" id="timer">00:00:00</div>
+                    <div style="display:flex;gap:12px;">
+                        <button class="btn btn-secondary btn-small" style="flex:1;" onclick="openExpenseModal()">➕ Despesa</button>
+                        <button class="btn btn-danger btn-small" style="flex:1;" onclick="switchTab('end')">⏹ Encerrar</button>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-title">🎯 Progresso da Meta</div>
+                    <div class="goal-info"><span>Receita: <span class="amount" id="journeyRevenue">R$ 0,00</span></span><span>Meta: <span class="amount" id="journeyGoalDisplay">R$ 0,00</span></span></div>
+                    <div class="goal-bar-container"><div class="goal-bar-fill" id="goalBar" style="width:0%"></div></div>
+                    <div class="goal-info"><span id="goalPercent">0%</span><span id="goalRemaining">Faltam R$ 0,00</span></div>
+                </div>
+                <div class="card"><div class="card-title">⚡ Resumo Parcial</div>
+                    <div class="stats-grid">
+                        <div class="stat-card"><div class="stat-label">⏱️ Tempo</div><div class="stat-value" id="statTime">0h 0m</div></div>
+                        <div class="stat-card"><div class="stat-label">💰 Receita</div><div class="stat-value positive" id="statRevenue">R$ 0,00</div></div>
+                        <div class="stat-card"><div class="stat-label">💸 Custos</div><div class="stat-value negative" id="statCosts">R$ 0,00</div></div>
+                        <div class="stat-card"><div class="stat-label">💵 Lucro</div><div class="stat-value" id="statProfit">R$ 0,00</div></div>
+                    </div>
+                </div>
+            </div>
+            <div id="journeyCompleted" class="hidden">
+                <div class="card" style="text-align:center;border-color:var(--accent);">
+                    <div style="font-size:2.5rem;margin-bottom:12px;">✅</div>
+                    <div style="font-size:1.2rem;font-weight:700;color:var(--accent);margin-bottom:4px;">Jornada Encerrada!</div>
+                    <div style="color:var(--text-dim);font-size:0.9rem;">Adicione receitas ou inicie nova jornada</div>
+                    <div style="margin-top:16px;">
+                        <button class="btn btn-primary" onclick="openRevenueModal()" style="margin-bottom:8px;">💰 Adicionar Receita</button>
+                        <button class="btn btn-primary" onclick="newJourney()">🔄 Nova Jornada</button>
+                    </div>
+                </div>
+                <div id="completedSummary"></div>
+            </div>
+        </div>
+
+        <div id="tab-end" class="tab-content">
+            <div id="endJourneyDisabled"><div class="empty-state"><div class="empty-icon">⏸️</div><p>Inicie uma jornada para poder encerrar</p></div></div>
+            <div id="endJourneyForm" class="hidden">
+                <div class="card">
+                    <div class="card-title">⏹ Encerrar Jornada</div>
+                    <div style="text-align:center;padding:20px 0;"><div class="timer-display" id="endTimer">00:00:00</div></div>
+                    <div class="form-group"><label class="form-label">🛣️ KM Rodados</label><div class="input-group"><span class="input-prefix">km</span><input type="number" id="totalKm" class="form-input" placeholder="0" inputmode="decimal" step="0.1"></div></div>
+                    <div class="form-group"><label class="form-label">💰 Receita Total</label><div class="input-group"><span class="input-prefix">R$</span><input type="number" id="totalRevenue" class="form-input" placeholder="0,00" inputmode="decimal" step="0.01"></div></div>
+                    <div class="form-group"><label class="form-label">📋 Despesas do Dia</label><div id="endDayExpenses"></div><div style="display:flex;gap:8px;margin-top:8px;"><button class="btn btn-outline btn-small" style="flex:1;" onclick="openExpenseModal()">➕ Adicionar</button></div></div>
+                    <div id="previewResults" class="hidden"><div class="card" style="background:var(--bg-input);"><div class="card-title">📊 Previa</div><div id="previewStats"></div></div></div>
+                    <button class="btn btn-danger" onclick="confirmEndJourney()">⏹ Encerrar Jornada</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-reports" class="tab-content">
+            <div class="period-selector">
+                <button class="period-btn active" onclick="switchPeriod('today')">Hoje</button>
+                <button class="period-btn" onclick="switchPeriod('week')">Semana</button>
+                <button class="period-btn" onclick="switchPeriod('month')">Mes</button>
+            </div>
+            <div id="reportContent"></div>
+            <div class="export-row" style="margin-top:16px;">
+                <button class="btn btn-secondary btn-small" id="btnPdf" onclick="exportPDF()">📄 Exportar PDF</button>
+                <button class="btn btn-secondary btn-small" onclick="clearAllData()">🗑️ Limpar Dados</button>
+            </div>
+        </div>
+
+        <div id="tab-history" class="tab-content"><div id="historyList"></div></div>
+
+        <div id="tab-simulator" class="tab-content">
+            <div class="card">
+                <div class="card-title">⚙️ Configuracao da Simulacao</div>
+                <div class="sim-config-card">
+                    <div class="form-group"><label class="form-label">Valor por KM (R$)</label><div class="input-group"><span class="input-prefix">R$</span><input type="number" id="simKmRate" class="form-input" placeholder="2.50" inputmode="decimal" step="0.01" value="2.50"></div></div>
+                    <div class="form-group" style="margin-bottom:0;"><label class="form-label">Valor por Hora (R$)</label><div class="input-group"><span class="input-prefix">R$</span><input type="number" id="simHourRate" class="form-input" placeholder="15.00" inputmode="decimal" step="0.01" value="15.00"></div></div>
+                </div>
+                <button class="btn btn-outline btn-small" onclick="saveSimConfig()">💾 Salvar Configuracao</button>
+            </div>
+            <div class="card">
+                <div class="card-title">🧮 Simular Corrida</div>
+                <div class="sim-inputs">
+                    <div class="form-group"><label class="form-label">📏 Distancia (km)</label><input type="number" id="simDistance" class="form-input" placeholder="0" inputmode="decimal" step="0.1"></div>
+                    <div class="form-group"><label class="form-label">⏱️ Tempo (min)</label><input type="number" id="simTime" class="form-input" placeholder="0" inputmode="decimal" step="1"></div>
+                </div>
+                <div class="form-group"><label class="form-label">🎯 Taxa Base (Opcional)</label><div class="input-group"><span class="input-prefix">R$</span><input type="number" id="simBaseFee" class="form-input" placeholder="0,00" inputmode="decimal" step="0.01" value="0"></div></div>
+                <button class="btn btn-primary" onclick="simulateRide()">🧮 Simular Valor</button>
+                <div id="simResult" class="hidden">
+                    <div class="sim-result"><div class="sim-result-label">Valor Sugerido</div><div class="sim-result-value" id="simTotalValue">R$ 0,00</div></div>
+                    <div class="sim-breakdown">
+                        <div class="sim-breakdown-item">Valor por distancia<span id="simKmValue">R$ 0,00</span></div>
+                        <div class="sim-breakdown-item">Valor por tempo<span id="simTimeValue">R$ 0,00</span></div>
+                        <div class="sim-breakdown-item">Taxa base<span id="simBaseValue">R$ 0,00</span></div>
+                        <div class="sim-breakdown-item">Tempo<span id="simTimeDisplay">0h 0m</span></div>
+                    </div>
+                    <button class="btn btn-whatsapp" style="margin-top:16px;" onclick="sendToWhatsApp()">📱 Enviar por WhatsApp</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div class="modal-overlay" id="expenseModal">
+        <div class="modal-content">
+            <div class="modal-header"><div class="modal-title">💸 Nova Despesa</div><button class="modal-close" onclick="closeModal('expenseModal')">&times;</button></div>
+            <div class="category-grid" id="expenseCategoryGrid">
+                <button class="cat-btn selected" data-cat="combustivel"><span class="cat-icon">⛽</span>Combustivel</button>
+                <button class="cat-btn" data-cat="alimentacao"><span class="cat-icon">🍔</span>Alimentacao</button>
+                <button class="cat-btn" data-cat="manutencao"><span class="cat-icon">🔧</span>Manutencao</button>
+                <button class="cat-btn" data-cat="lavagem"><span class="cat-icon">🚿</span>Lavagem</button>
+                <button class="cat-btn" data-cat="pedagio"><span class="cat-icon">🛣️</span>Pedagio</button>
+                <button class="cat-btn" data-cat="outros"><span class="cat-icon">📦</span>Outros</button>
+            </div>
+            <div class="form-group"><label class="form-label">Valor (R$)</label><div class="input-group"><span class="input-prefix">R$</span><input type="number" id="expenseAmount" class="form-input" placeholder="0,00" inputmode="decimal" step="0.01"></div></div>
+            <div class="form-group"><label class="form-label">Descricao (Opcional)</label><input type="text" id="expenseDesc" class="form-input" placeholder="Ex: Posto Shell"></div>
+            <button class="btn btn-primary" onclick="addExpense()">💾 Salvar</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="revenueModal">
+        <div class="modal-content">
+            <div class="modal-header"><div class="modal-title">💰 Adicionar Receita</div><button class="modal-close" onclick="closeModal('revenueModal')">&times;</button></div>
+            <div class="form-group"><label class="form-label">Valor (R$)</label><div class="input-group"><span class="input-prefix">R$</span><input type="number" id="revenueAmount" class="form-input" placeholder="0,00" inputmode="decimal" step="0.01"></div></div>
+            <div class="form-group"><label class="form-label">Descricao</label><input type="text" id="revenueDesc" class="form-input" placeholder="Ex: Gorjeta"></div>
+            <button class="btn btn-primary" onclick="addRevenue()">💾 Salvar</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="detailModal">
+        <div class="modal-content">
+            <div class="modal-header"><div class="modal-title">📋 Detalhes</div><button class="modal-close" onclick="closeModal('detailModal')">&times;</button></div>
+            <div id="detailContent"></div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        let currentJourney = null, journeys = [], timerInterval = null, selectedCategory = 'combustivel', currentPeriod = 'today';
+        const categories = { combustivel:{icon:'⛽',name:'Combustivel'}, alimentacao:{icon:'🍔',name:'Alimentacao'}, manutencao:{icon:'🔧',name:'Manutencao'}, lavagem:{icon:'🚿',name:'Lavagem'}, pedagio:{icon:'🛣️',name:'Pedagio'}, outros:{icon:'📦',name:'Outros'} };
+
+        document.addEventListener('DOMContentLoaded', () => { loadData(); updateJourneyStatus();
+            document.querySelectorAll('#expenseCategoryGrid .cat-btn').forEach(btn => btn.addEventListener('click', () => {
+                document.querySelectorAll('#expenseCategoryGrid .cat-btn').forEach(b=>b.classList.remove('selected')); btn.classList.add('selected'); selectedCategory=btn.dataset.cat; }));
+        });
+
+        function saveData() {
+            if(currentJourney) localStorage.setItem('currentJourney', JSON.stringify(currentJourney));
+            else localStorage.removeItem('currentJourney');
+            if(journeys.length) localStorage.setItem('journeys', JSON.stringify(journeys));
+            else localStorage.removeItem('journeys');
+            localStorage.setItem('simConfig', JSON.stringify({kmRate:parseFloat(document.getElementById('simKmRate').value)||2.50, hourRate:parseFloat(document.getElementById('simHourRate').value)||15.00}));
+        }
+        function loadData() {
+            const s=localStorage.getItem('currentJourney'); if(s){currentJourney=JSON.parse(s); if(currentJourney.status==='active')startTimer();}
+            const sj=localStorage.getItem('journeys'); if(sj)journeys=JSON.parse(sj);
+            const ss=localStorage.getItem('simConfig'); if(ss){const c=JSON.parse(ss); document.getElementById('simKmRate').value=c.kmRate; document.getElementById('simHourRate').value=c.hourRate;}
+            updateJourneyStatus();
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.nav-tab').forEach((t,i)=>{const ids=['journey','end','reports','history','simulator'];t.classList.toggle('active',ids[i]===tab);});
+            document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+            document.getElementById(`tab-${tab}`).classList.add('active');
+            if(tab==='end')updateEndTab(); if(tab==='reports')updateReports(); if(tab==='history')updateHistory();
+        }
+        function startJourney() {
+            const g=parseFloat(document.getElementById('dailyGoal').value); if(!g||g<=0){showToast('⚠️ Informe a meta');return;}
+            currentJourney={id:generateId(),date:new Date().toISOString().split('T')[0],startTime:new Date().toISOString(),endTime:null,targetGoal:g,totalKm:0,totalRevenue:0,expenses:[],revenues:[],status:'active'};
+            saveData();updateJourneyStatus();startTimer();showToast('🚗 Jornada iniciada!');
+        }
+        function startTimer() { if(timerInterval)clearInterval(timerInterval); updateTimerDisplay(); timerInterval=setInterval(updateTimerDisplay,1000); }
+        function updateTimerDisplay() {
+            if(!currentJourney||currentJourney.status!=='active')return;
+            const el=Date.now()-new Date(currentJourney.startTime).getTime();
+            const h=`${String(Math.floor(el/3600000)).padStart(2,'0')}:${String(Math.floor((el%3600000)/60000)).padStart(2,'0')}:${String(Math.floor((el%60000)/1000)).padStart(2,'0')}`;
+            if(document.getElementById('timer'))document.getElementById('timer').textContent=h;
+            if(document.getElementById('endTimer'))document.getElementById('endTimer').textContent=h;
+            const hrs=el/3600000; const costs=currentJourney.expenses.reduce((s,e)=>s+e.amount,0); const profit=currentJourney.totalRevenue-costs;
+            document.getElementById('statTime').textContent=`${Math.floor(hrs)}h ${Math.floor((hrs%1)*60)}m`;
+            document.getElementById('statRevenue').textContent=formatMoney(currentJourney.totalRevenue);
+            document.getElementById('statCosts').textContent=formatMoney(costs);
+            const pe=document.getElementById('statProfit'); pe.textContent=formatMoney(profit); pe.className=`stat-value ${profit>=0?'positive':'negative'}`;
+            const gp=Math.min((currentJourney.totalRevenue/currentJourney.targetGoal)*100,100); const gb=document.getElementById('goalBar'); gb.style.width=gp+'%'; gb.className=`goal-bar-fill ${currentJourney.totalRevenue>currentJourney.targetGoal?'over-goal':''}`;
+            document.getElementById('goalPercent').textContent=Math.round((currentJourney.totalRevenue/currentJourney.targetGoal)*100)+'%';
+            const rem=currentJourney.targetGoal-currentJourney.totalRevenue;
+            document.getElementById('goalRemaining').textContent=rem>0?`Faltam ${formatMoney(rem)}`:`Excedeu ${formatMoney(Math.abs(rem))} 🎉`;
+        }
+
+        function openExpenseModal(){document.getElementById('expenseAmount').value='';document.getElementById('expenseDesc').value='';document.querySelectorAll('#expenseCategoryGrid .cat-btn').forEach(b=>b.classList.remove('selected'));document.querySelector('[data-cat="combustivel"]').classList.add('selected');selectedCategory='combustivel';document.getElementById('expenseModal').classList.add('active');}
+        function addExpense(){const a=parseFloat(document.getElementById('expenseAmount').value);if(!a||a<=0){showToast('⚠️ Valor invalido');return;}if(!currentJourney){showToast('⚠️ Inicie uma jornada');return;}currentJourney.expenses.push({id:generateId(),category:selectedCategory,amount:a,description:document.getElementById('expenseDesc').value||'',timestamp:new Date().toISOString()});saveData();updateJourneyStatus();updateEndTab();closeModal('expenseModal');showToast(`💸 ${formatMoney(a)} adicionada`);}
+        function openRevenueModal(){document.getElementById('revenueAmount').value='';document.getElementById('revenueDesc').value='';document.getElementById('revenueModal').classList.add('active');}
+        function addRevenue(){const a=parseFloat(document.getElementById('revenueAmount').value);if(!a||a<=0){showToast('⚠️ Valor invalido');return;}if(!currentJourney||currentJourney.status!=='completed'){showToast('⚠️ Jornada encerrada');return;}currentJourney.totalRevenue+=a;currentJourney.revenues.push({id:generateId(),amount:a,description:document.getElementById('revenueDesc').value||'',timestamp:new Date().toISOString()});saveData();updateCompletedSummary();closeModal('revenueModal');showToast(`💰 ${formatMoney(a)} adicionada`);}
+        function confirmEndJourney(){if(!currentJourney||currentJourney.status!=='active'){showToast('⚠️ Sem jornada ativa');return;}if(timerInterval)clearInterval(timerInterval);currentJourney.endTime=new Date().toISOString();currentJourney.totalKm=parseFloat(document.getElementById('totalKm').value)||0;currentJourney.totalRevenue=parseFloat(document.getElementById('totalRevenue').value)||currentJourney.totalRevenue;currentJourney.status='completed';journeys.push(currentJourney);showCompletedSummary(currentJourney);currentJourney=null;saveData();updateJourneyStatus();showToast('✅ Jornada encerrada!');}
+        function showCompletedSummary(j){document.getElementById('journeyNotStarted').classList.add('hidden');document.getElementById('journeyActive').classList.add('hidden');document.getElementById('journeyCompleted').classList.remove('hidden');updateCompletedSummary();}
+        function updateCompletedSummary(){const j=currentJourney||journeys[journeys.length-1];if(!j)return;const el=(j.endTime?new Date(j.endTime).getTime():Date.now())-new Date(j.startTime).getTime();const h=el/3600000;const c=j.expenses.reduce((s,e)=>s+e.amount,0);const p=j.totalRevenue-c;const gph=h>0?(j.totalRevenue/h):0;document.getElementById('completedSummary').innerHTML=`<div class="stats-grid"><div class="stat-card"><div class="stat-label">⏱️</div><div class="stat-value">${formatHours(h)}</div></div><div class="stat-card"><div class="stat-label">🛣️</div><div class="stat-value">${j.totalKm.toFixed(1)}</div></div><div class="stat-card"><div class="stat-label">💰</div><div class="stat-value positive">${formatMoney(j.totalRevenue)}</div></div><div class="stat-card"><div class="stat-label">💸</div><div class="stat-value negative">${formatMoney(c)}</div></div><div class="stat-card"><div class="stat-label">💵</div><div class="stat-value ${p>=0?'positive':'negative'}">${formatMoney(p)}</div></div><div class="stat-card"><div class="stat-label">📈</div><div class="stat-value">${formatMoney(gph)}</div></div></div>`;}
+        function newJourney(){document.getElementById('journeyCompleted').classList.add('hidden');document.getElementById('journeyNotStarted').classList.remove('hidden');document.getElementById('journeyActive').classList.add('hidden');document.getElementById('dailyGoal').value='';updateJourneyStatus();switchTab('journey');}
+        function updateJourneyStatus(){const b=document.getElementById('journeyStatusBadge');if(currentJourney&&currentJourney.status==='active'){document.getElementById('journeyNotStarted').classList.add('hidden');document.getElementById('journeyCompleted').classList.add('hidden');document.getElementById('journeyActive').classList.remove('hidden');b.innerHTML='<span class="status-dot active"></span>Ativo';document.getElementById('journeyRevenue').textContent=formatMoney(currentJourney.totalRevenue);document.getElementById('journeyGoalDisplay').textContent=formatMoney(currentJourney.targetGoal);}else if(currentJourney&&currentJourney.status==='completed'){document.getElementById('journeyNotStarted').classList.add('hidden');document.getElementById('journeyActive').classList.add('hidden');document.getElementById('journeyCompleted').classList.remove('hidden');b.innerHTML='<span class="badge badge-active">Encerrada</span>';updateCompletedSummary();}else{document.getElementById('journeyNotStarted').classList.remove('hidden');document.getElementById('journeyActive').classList.add('hidden');document.getElementById('journeyCompleted').classList.add('hidden');b.innerHTML='<span class="badge badge-closed">Em espera</span>';updateWeeklyMonthlySummary();}}
+        function updateWeeklyMonthlySummary(){const t=new Date();const sw=new Date(t);sw.setDate(t.getDate()-t.getDay()+1);sw.setHours(0,0,0,0);const sm=new Date(t.getFullYear(),t.getMonth(),1);let wP=0,wR=0,wC=0,mP=0,mR=0,mC=0,wc=0,mc=0;journeys.forEach(j=>{const d=new Date(j.date+'T12:00:00');const p=j.totalRevenue-j.expenses.reduce((s,e)=>s+e.amount,0);if(d>=sw){wP+=p;wR+=j.totalRevenue;wC+=j.expenses.reduce((s,e)=>s+e.amount,0);wc++;}if(d>=sm){mP+=p;mR+=j.totalRevenue;mC+=j.expenses.reduce((s,e)=>s+e.amount,0);mc++;}});const tpl=(r,c,p,cnt)=>`<div class="stats-grid"><div class="stat-card"><div class="stat-label">💰</div><div class="stat-value positive">${formatMoney(r)}</div></div><div class="stat-card"><div class="stat-label">💸</div><div class="stat-value negative">${formatMoney(c)}</div></div><div class="stat-card"><div class="stat-label">💵</div><div class="stat-value ${p>=0?'positive':'negative'}">${formatMoney(p)}</div></div><div class="stat-card"><div class="stat-label">📅</div><div class="stat-value">${cnt}</div></div></div>`;document.getElementById('weeklySummary').innerHTML=tpl(wR,wC,wP,wc);document.getElementById('monthlySummary').innerHTML=tpl(mR,mC,mP,mc);}
+
+        function updateEndTab(){if(!currentJourney||currentJourney.status==='completed'){document.getElementById('endJourneyDisabled').classList.remove('hidden');document.getElementById('endJourneyForm').classList.add('hidden');return;}document.getElementById('endJourneyDisabled').classList.add('hidden');document.getElementById('endJourneyForm').classList.remove('hidden');if(currentJourney.totalRevenue)document.getElementById('totalRevenue').value=currentJourney.totalRevenue;updateEndExpenses();updateEndPreview();}
+        function updateEndExpenses(){const c=document.getElementById('endDayExpenses');if(!currentJourney.expenses.length){c.innerHTML='<div style="text-align:center;color:var(--text-dim);padding:16px;">Nenhuma despesa</div>';return;}c.innerHTML=currentJourney.expenses.map((exp,i)=>`<div class="expense-item"><div class="expense-info"><div class="expense-icon">${categories[exp.category]?.icon||'📦'}</div><div class="expense-details"><div class="expense-category">${categories[exp.category]?.name||exp.category}</div><div class="expense-date">${exp.description||formatTime(exp.timestamp)}</div></div></div><div><span class="expense-amount">-${formatMoney(exp.amount)}</span><button class="delete-btn" onclick="deleteExpense(${i})">🗑️</button></div></div>`).join('');}
+        function deleteExpense(i){if(currentJourney){currentJourney.expenses.splice(i,1);saveData();updateEndExpenses();updateEndPreview();showToast('🗑️ Removida');}}
+        function updateEndPreview(){const km=parseFloat(document.getElementById('totalKm').value)||0;const rev=parseFloat(document.getElementById('totalRevenue').value)||currentJourney.totalRevenue||0;const costs=currentJourney.expenses.reduce((s,e)=>s+e.amount,0);const profit=rev-costs;const el=Date.now()-new Date(currentJourney.startTime).getTime();const h=el/3600000;const gph=h>0?(rev/h):0;const gpk=km>0?(rev/km):0;if(rev>0||km>0){document.getElementById('previewResults').classList.remove('hidden');document.getElementById('previewStats').innerHTML=`<div class="stats-grid"><div class="stat-card"><div class="stat-label">💵</div><div class="stat-value ${profit>=0?'positive':'negative'}">${formatMoney(profit)}</div></div><div class="stat-card"><div class="stat-label">📈</div><div class="stat-value">${formatMoney(gph)}</div></div><div class="stat-card"><div class="stat-label">🛣️</div><div class="stat-value">${formatMoney(gpk)}</div></div><div class="stat-card"><div class="stat-label">⏱️</div><div class="stat-value">${h.toFixed(1)}</div></div></div>`;}else{document.getElementById('previewResults').classList.add('hidden');}}
+        document.addEventListener('input',e=>{if(e.target.id==='totalKm'||e.target.id==='totalRevenue')updateEndPreview();});
+
+        function switchPeriod(p){currentPeriod=p;document.querySelectorAll('.period-btn').forEach(b=>b.classList.remove('active'));document.querySelector(`.period-btn[onclick*="${p}"]`).classList.add('active');updateReports();}
+        function updateReports() {
+            const c = document.getElementById('reportContent');
+            if (!journeys.length) { c.innerHTML = '<div class="empty-state"><div class="empty-icon">📊</div><p>Sem dados ainda. Inicie sua primeira jornada!</p></div>'; return; }
+            const now = new Date(); let f = [];
+            if(currentPeriod==='today'){const t=now.toISOString().split('T')[0];f=journeys.filter(j=>j.date===t);}
+            else if(currentPeriod==='week'){const sw=new Date(now);sw.setDate(now.getDate()-now.getDay()+1);sw.setHours(0,0,0,0);f=journeys.filter(j=>new Date(j.date+'T12:00:00')>=sw);}
+            else{const sm=new Date(now.getFullYear(),now.getMonth(),1);f=journeys.filter(j=>new Date(j.date+'T12:00:00')>=sm);}
+            if(!f.length){c.innerHTML='<div class="empty-state"><div class="empty-icon">📊</div><p>Nenhum dado para o periodo selecionado</p></div>';return;}
+
+            let tR=0,tC=0,tKm=0,tH=0; const dd=[];
+            f.forEach(j=>{
+                const cs=j.expenses.reduce((s,e)=>s+e.amount,0);
+                const p=j.totalRevenue-cs;
+                const el=(j.endTime?new Date(j.endTime).getTime():Date.now())-new Date(j.startTime).getTime();
+                const h=el/3600000;
+                tR+=j.totalRevenue; tC+=cs; tKm+=j.totalKm; tH+=h;
+                dd.push({dateStr:j.date, revenue:j.totalRevenue, costs:cs, profit:p, km:j.totalKm, hours:h});
+            });
+            const tP=tR-tC; const aH=tH>0?(tR/tH):0; const aK=tKm>0?(tR/tKm):0;
+            const mx=Math.max(...dd.map(d=>Math.abs(d.profit)), 1);
+
+            c.innerHTML = `
+                <div class="stats-grid">
+                    <div class="stat-card"><div class="stat-label">💰 Receita</div><div class="stat-value positive">${formatMoney(tR)}</div></div>
+                    <div class="stat-card"><div class="stat-label">💸 Custos</div><div class="stat-value negative">${formatMoney(tC)}</div></div>
+                    <div class="stat-card"><div class="stat-label">💵 Lucro</div><div class="stat-value ${tP>=0?'positive':'negative'}">${formatMoney(tP)}</div></div>
+                    <div class="stat-card"><div class="stat-label">🛣️ KM</div><div class="stat-value">${tKm.toFixed(1)}</div></div>
+                    <div class="stat-card"><div class="stat-label">⏱️ Horas</div><div class="stat-value">${tH.toFixed(1)}</div></div>
+                    <div class="stat-card"><div class="stat-label">📈 R$/h</div><div class="stat-value">${formatMoney(aH)}</div></div>
+                    <div class="stat-card"><div class="stat-label">🛣️ R$/km</div><div class="stat-value">${formatMoney(aK)}</div></div>
+                    <div class="stat-card"><div class="stat-label">📅 Dias</div><div class="stat-value">${dd.length}</div></div>
+                </div>
+                <div class="card"><div class="card-title">📊 Lucro por Dia</div>${dd.map(d=>{
+                    const pct=(Math.abs(d.profit)/mx)*100;
+                    const col=d.profit>=0?'var(--accent)':'var(--accent-red)';
+                    const cls=d.profit>=0?'positive':'negative';
+                    return `<div class="chart-bar-container"><div class="chart-bar-header"><span class="chart-bar-label">${formatDate(d.dateStr)}</span><span class="chart-bar-value" style="color:${col}">${formatMoney(d.profit)}</span></div><div class="chart-bar"><div class="chart-bar-fill ${cls}" style="width:${pct}%"></div></div></div>`;
+                }).join('')}</div>`;
+        }
+
+        function updateHistory(){const c=document.getElementById('historyList');if(!journeys.length){c.innerHTML='<div class="empty-state"><div class="empty-icon">📅</div><p>Sem historico</p></div>';return;}const s=[...journeys].sort((a,b)=>new Date(b.date)-new Date(a.date));c.innerHTML=s.map(j=>{const cs=j.expenses.reduce((s,e)=>s+e.amount,0);const p=j.totalRevenue-cs;return`<div class="history-item" onclick="showJourneyDetail('${j.id}')"><div><div class="history-date">${formatDate(j.date)}</div><div class="history-details">${formatTime(j.startTime)}→${j.endTime?formatTime(j.endTime):'--:--'}·${j.totalKm.toFixed(1)}km</div></div><div class="history-profit ${p>=0?'positive':'negative'}">${formatMoney(p)}</div></div>`;}).join('');}
+        function showJourneyDetail(id){const j=journeys.find(x=>x.id===id);if(!j)return;const cs=j.expenses.reduce((s,e)=>s+e.amount,0);const p=j.totalRevenue-cs;const el=(j.endTime?new Date(j.endTime).getTime():Date.now())-new Date(j.startTime).getTime();const h=el/3600000;const gph=h>0?(j.totalRevenue/h):0;const gpk=j.totalKm>0?(j.totalRevenue/j.totalKm):0;document.getElementById('detailContent').innerHTML=`<div class="detail-section"><div class="detail-section-title">Informacoes</div><div class="detail-row"><span class="label">Data</span><span class="value">${formatDate(j.date)}</span></div><div class="detail-row"><span class="label">Inicio/Fim</span><span class="value">${formatTime(j.startTime)} → ${j.endTime?formatTime(j.endTime):'N/A'}</span></div><div class="detail-row"><span class="label">Duracao</span><span class="value">${formatHours(h)}</span></div><div class="detail-row"><span class="label">KM</span><span class="value">${j.totalKm.toFixed(1)}</span></div></div><div class="detail-section"><div class="detail-section-title">Financeiro</div><div class="detail-row"><span class="label">Receita</span><span class="value" style="color:var(--accent)">${formatMoney(j.totalRevenue)}</span></div><div class="detail-row"><span class="label">Meta</span><span class="value">${formatMoney(j.targetGoal)}</span></div><div class="detail-row"><span class="label">R$/h</span><span class="value">${formatMoney(gph)}</span></div><div class="detail-row"><span class="label">R$/km</span><span class="value">${formatMoney(gpk)}</span></div></div>${j.expenses.length?`<div class="detail-section"><div class="detail-section-title">Despesas (${j.expenses.length})</div>${j.expenses.map(e=>`<div class="detail-row"><span class="label">${categories[e.category]?.icon} ${categories[e.category]?.name}</span><span class="value" style="color:var(--accent-red)">${formatMoney(e.amount)}</span></div>`).join('')}</div>`:''}<div class="total-highlight"><span class="label">💵 Lucro</span><span class="value ${p>=0?'positive':'negative'}">${formatMoney(p)}</span></div>`;document.getElementById('detailModal').classList.add('active');}
+
+        function simulateRide(){const d=parseFloat(document.getElementById('simDistance').value)||0;const t=parseFloat(document.getElementById('simTime').value)||0;const b=parseFloat(document.getElementById('simBaseFee').value)||0;const kr=parseFloat(document.getElementById('simKmRate').value)||2.50;const hr=parseFloat(document.getElementById('simHourRate').value)||15.00;if(d<=0&&t<=0){showToast('⚠️ Informe dist/time');return;}const kv=d*kr;const th=t/60;const tv=th*hr;const tot=kv+tv+b;document.getElementById('simResult').classList.remove('hidden');document.getElementById('simTotalValue').textContent=formatMoney(tot);document.getElementById('simKmValue').textContent=formatMoney(kv);document.getElementById('simTimeValue').textContent=formatMoney(tv);document.getElementById('simBaseValue').textContent=formatMoney(b);document.getElementById('simTimeDisplay').textContent=`${Math.floor(th)}h ${Math.round(t%60)}m`;}
+        function saveSimConfig(){saveData();showToast('💾 Configurado!');}
+        function sendToWhatsApp(){const d=parseFloat(document.getElementById('simDistance').value)||0;const t=parseFloat(document.getElementById('simTime').value)||0;const b=parseFloat(document.getElementById('simBaseFee').value)||0;const kr=parseFloat(document.getElementById('simKmRate').value)||2.50;const hr=parseFloat(document.getElementById('simHourRate').value)||15.00;const kv=d*kr;const th=t/60;const tv=th*hr;const tot=kv+tv+b;const msg=`🚗 *Simulacao - ContaRoda*\n📏 Dist: ${d} km\n⏱️ Tempo: ${t} min\n💰 R$/km: ${formatMoney(kr)}\n📈 R$/h: ${formatMoney(hr)}\n🎯 Base: ${formatMoney(b)}\n━━━━━━━━━━━━━━━━\n💵 *Valor: ${formatMoney(tot)}*`;window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`,'_blank');}
+
+        async function loadScript(src) {
+            if (document.querySelector(`script[src="${src}"]`)) return true;
+            return new Promise((resolve, reject) => {
+                const s = document.createElement('script'); s.src = src; s.onload = resolve; s.onerror = reject;
+                document.head.appendChild(s);
+            });
+        }
+
+        async function exportPDF() {
+            const btn = document.getElementById('btnPdf');
+            btn.textContent = '⏳ Gerando...'; btn.disabled = true;
+            try {
+                if (!window.jspdf) {
+                    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+                    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+                }
+                if (!window.jspdf || !window.jspdf.jsPDF) throw new Error('Biblioteca PDF não carregou. Verifique sua internet.');
+
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                doc.setFont("Helvetica");
+
+                const now = new Date(); let f = [];
+                if(currentPeriod==='today'){const t=now.toISOString().split('T')[0];f=journeys.filter(j=>j.date===t);}
+                else if(currentPeriod==='week'){const sw=new Date(now);sw.setDate(now.getDate()-now.getDay()+1);sw.setHours(0,0,0,0);f=journeys.filter(j=>new Date(j.date+'T12:00:00')>=sw);}
+                else{const sm=new Date(now.getFullYear(),now.getMonth(),1);f=journeys.filter(j=>new Date(j.date+'T12:00:00')>=sm);}
+                if(!f.length) throw new Error('Sem dados para o periodo selecionado.');
+
+                let tR=0,tC=0,tKm=0,tH=0; const dd=[];
+                f.forEach(j=>{
+                    const cs=j.expenses.reduce((s,e)=>s+e.amount,0);
+                    const p=j.totalRevenue-cs;
+                    const el=(j.endTime?new Date(j.endTime).getTime():Date.now())-new Date(j.startTime).getTime();
+                    const h=el/3600000;
+                    tR+=j.totalRevenue; tC+=cs; tKm+=j.totalKm; tH+=h;
+                    dd.push([formatDate(j.date), formatMoney(j.totalRevenue), formatMoney(cs), formatMoney(p), `${j.totalKm.toFixed(1)} km`]);
+                });
+                const pLbl = currentPeriod==='today'?'Hoje':currentPeriod==='week'?'Semana':'Mes';
+
+                // Header
+                doc.setFillColor(30,30,46); doc.rect(0,0,210,40,'F'); doc.setTextColor(240,240,245);
+                doc.setFontSize(18); doc.text("ContaRoda - Relatorio Financeiro", 14, 25);
+                doc.setFontSize(10); doc.setTextColor(160,160,181);
+                doc.text(`Periodo: ${pLbl} | Gerado em: ${now.toLocaleDateString('pt-BR')}`, 14, 33);
+
+                // Summary Table
+                doc.setTextColor(0,0,0); doc.setFontSize(12); doc.text("Resumo do Periodo", 14, 50);
+                doc.autoTable({
+                    startY: 55,
+                    head: [['Metrica','Valor']],
+                    body: [
+                        ['Receita Total', formatMoney(tR)],
+                        ['Custos Totais', formatMoney(tC)],
+                        ['Lucro Liquido', formatMoney(tR-tC)],
+                        ['KM Total', tKm.toFixed(1)+' km'],
+                        ['Horas Totais', tH.toFixed(1)+' h'],
+                        ['Media R$/h', formatMoney(tH>0?(tR/tH):0)],
+                        ['Media R$/km', formatMoney(tKm>0?(tR/tKm):0)],
+                        ['Dias Trabalhados', dd.length.toString()]
+                    ],
+                    theme:'grid', headStyles:{fillColor:[0,230,118],textColor:0}, margin:{left:14,right:14}
+                });
+
+                // Detail Table
+                doc.text("Detalhamento Diario", 14, doc.lastAutoTable.finalY+10);
+                doc.autoTable({
+                    startY: doc.lastAutoTable.finalY+15,
+                    head: [['Data','Receita','Custos','Lucro','KM']],
+                    body: dd,
+                    theme:'striped', headStyles:{fillColor:[30,30,46],textColor:240}, margin:{left:14,right:14}
+                });
+
+                doc.save(`contaroda_${pLbl.toLowerCase()}.pdf`);
+                showToast('📄 PDF exportado com sucesso!');
+            } catch (err) {
+                console.error(err);
+                showToast('❌ Erro ao gerar PDF: ' + err.message);
+            } finally {
+                btn.textContent = '📄 Exportar PDF'; btn.disabled = false;
+            }
+        }
+
+        function exportBackup(){const d={currentJourney,journeys,simConfig:{kmRate:parseFloat(document.getElementById('simKmRate').value),hourRate:parseFloat(document.getElementById('simHourRate').value)},date:new Date().toISOString()};const b=new Blob([JSON.stringify(d,null,2)],{type:'application/json'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=`contaroda_backup_${new Date().toISOString().split('T')[0]}.json`;a.click();URL.revokeObjectURL(u);showToast('📤 Backup baixado!');}
+        function clearAllData(){if(confirm('⚠️ Apagar todos os dados?')){localStorage.removeItem('currentJourney');localStorage.removeItem('journeys');localStorage.removeItem('simConfig');journeys=[];currentJourney=null;if(timerInterval)clearInterval(timerInterval);timerInterval=null;updateJourneyStatus();showToast('🗑️ Limpo');}}
+
+        function generateId(){return Date.now().toString(36)+Math.random().toString(36).substr(2,5);}
+        function formatMoney(v){return v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
+        function formatDate(d){const dt=new Date(d+'T12:00:00');return dt.toLocaleDateString('pt-BR',{day:'2-digit',month:'short',year:'numeric'});}
+        function formatTime(iso){const d=new Date(iso);return d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});}
+        function formatHours(h){return `${Math.floor(h)}h ${Math.round((h%1)*60)}m`;}
+        function closeModal(id){document.getElementById(id).classList.remove('active');}
+        function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3000);}
+    </script>
+</body>
+</html>
